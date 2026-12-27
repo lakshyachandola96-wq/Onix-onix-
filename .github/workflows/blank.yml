@@ -1,0 +1,46 @@
+name: Build ONIX CLIENT
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find project (extracted files or ZIP)
+        run: |
+          if [ ! -f build.gradle ]; then
+            Z=$(find . -maxdepth 1 -name '*.zip' | head -n 1)
+            test -n "$Z" || { echo "No build.gradle or ZIP found"; exit 1; }
+            unzip -o "$Z" -x '.github/*'
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.2.1'
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle build --stacktrace 2>&1 | tee build.log
+      - name: Package
+        run: |
+          mkdir out
+          cp build/libs/ONIX-CLIENT-0.1.0.jar out/ONIX-CLIENT.jar
+          zip -r out/ONIX-CLIENT-SOURCE.zip src build.gradle settings.gradle gradle.properties README.md BUILD.md .github
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ONIX-CLIENT-JAR
+          path: out/ONIX-CLIENT.jar
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ONIX-CLIENT-SOURCE
+          path: out/ONIX-CLIENT-SOURCE.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
